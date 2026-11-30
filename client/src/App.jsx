@@ -7,20 +7,29 @@ import {
   updateBookPatch,
   deleteBook
 } from './api/books.js';
+import { fetchAuthors, createAuthor, deleteAuthor } from './api/authors.js';
 import StatsPanel from './components/StatsPanel.jsx';
+import AuthorManager from './components/AuthorManager.jsx';
 import FilterBar from './components/FilterBar.jsx';
 import BookForm from './components/BookForm.jsx';
 import BookItem from './components/BookItem.jsx';
 
 function App() {
   const [books, setBooks] = useState([]);
+  const [authors, setAuthors] = useState([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [stats, setStats] = useState(null);
+
   const [filters, setFilters] = useState({
     q: '',
     genre: '',
     read: '',
-    sort: 'id',
-    order: 'asc'
+    author: '',
+    tag: '',
+    sort: 'createdAt',
+    order: 'asc',
+    page: 1,
+    limit: 5
   });
 
   const [loading, setLoading] = useState(true);
@@ -29,13 +38,17 @@ function App() {
   const [submitting, setSubmitting] = useState(false);
   const [editingBook, setEditingBook] = useState(null);
 
-  const loadStats = useCallback(async (signal) => {
+  const loadAuthorsAndStats = useCallback(async (signal) => {
     try {
-      const data = await fetchStats(signal);
-      setStats(data);
+      const [authorList, statsData] = await Promise.all([
+        fetchAuthors(signal),
+        fetchStats(signal)
+      ]);
+      setAuthors(authorList);
+      setStats(statsData);
     } catch (err) {
       if (err.name !== 'AbortError') {
-        console.error('Failed to load stats:', err);
+        console.error('Failed to load metadata:', err);
       }
     }
   }, []);
@@ -46,8 +59,9 @@ function App() {
     setError(null);
 
     fetchBooks(filters, controller.signal)
-      .then((data) => {
-        setBooks(data);
+      .then(({ books: fetchedBooks, totalCount: total }) => {
+        setBooks(fetchedBooks);
+        setTotalCount(total);
         setLoading(false);
       })
       .catch((err) => {
@@ -57,18 +71,62 @@ function App() {
         }
       });
 
-    loadStats(controller.signal);
+    loadAuthorsAndStats(controller.signal);
 
     return () => controller.abort();
-  }, [filters, loadStats]);
+  }, [filters, loadAuthorsAndStats]);
 
-  const refreshData = async () => {
-    const [latestBooks, latestStats] = await Promise.all([
-      fetchBooks(filters),
-      fetchStats()
-    ]);
+  const refreshAll = async (overridePage = filters.page) => {
+    const activeFilters = { ...filters, page: overridePage };
+    const [{ books: latestBooks, totalCount: total }, latestAuthors, latestStats] =
+      await Promise.all([
+        fetchBooks(activeFilters),
+        fetchAuthors(),
+        fetchStats()
+      ]);
     setBooks(latestBooks);
+    setTotalCount(total);
+    setAuthors(latestAuthors);
     setStats(latestStats);
+  };
+
+  const handleServerError = (err) => {
+    setActionError({
+      message: err.message,
+      details: err.details || []
+    });
+  };
+
+  const handleAddAuthor = async (authorPayload) => {
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      await createAuthor(authorPayload);
+      await refreshAll();
+      return true;
+    } catch (err) {
+      handleServerError(err);
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteAuthor = async (authorId) => {
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      await deleteAuthor(authorId);
+      if (filters.author === authorId) {
+        setFilters((prev) => ({ ...prev, author: '', page: 1 }));
+      } else {
+        await refreshAll();
+      }
+    } catch (err) {
+      handleServerError(err);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleFormSubmit = async (payload, editId) => {
@@ -81,10 +139,10 @@ function App() {
       } else {
         await createBook(payload);
       }
-      await refreshData();
+      await refreshAll();
       return true;
     } catch (err) {
-      setActionError(err.message);
+      handleServerError(err);
       return false;
     } finally {
       setSubmitting(false);
@@ -100,9 +158,9 @@ function App() {
         read: nextRead,
         rating: nextRead ? book.rating : null
       });
-      await refreshData();
+      await refreshAll();
     } catch (err) {
-      setActionError(err.message);
+      handleServerError(err);
     } finally {
       setSubmitting(false);
     }
@@ -113,9 +171,9 @@ function App() {
     setActionError(null);
     try {
       await updateBookPatch(id, { rating });
-      await refreshData();
+      await refreshAll();
     } catch (err) {
-      setActionError(err.message);
+      handleServerError(err);
     } finally {
       setSubmitting(false);
     }
@@ -129,36 +187,58 @@ function App() {
       if (editingBook && editingBook.id === id) {
         setEditingBook(null);
       }
-      await refreshData();
+
+      if (books.length === 1 && filters.page > 1) {
+        setFilters((prev) => ({ ...prev, page: prev.page - 1 }));
+      } else {
+        await refreshAll();
+      }
     } catch (err) {
-      setActionError(err.message);
+      handleServerError(err);
     } finally {
       setSubmitting(false);
     }
   };
 
+  const totalPages = Math.max(1, Math.ceil(totalCount / filters.limit));
+
   return (
-    <div style={{ maxWidth: '850px', margin: '0 auto', padding: '24px', fontFamily: 'Segoe UI, sans-serif', color: '#1e293b' }}>
-      <h1 style={{ marginBottom: '20px' }}>Reading List Manager</h1>
+    <div style={{ maxWidth: '880px', margin: '0 auto', padding: '24px', fontFamily: 'Segoe UI, sans-serif', color: '#1e293b' }}>
+      <h1 style={{ marginBottom: '20px' }}>Reading List Manager (MongoDB)</h1>
 
       <StatsPanel stats={stats} />
 
       {actionError && (
         <div style={{ padding: '12px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '6px', marginBottom: '16px', border: '1px solid #f87171' }}>
-          <strong>Server Error:</strong> {actionError}
+          <strong>Server Error:</strong> {actionError.message}
+          {actionError.details.length > 0 && (
+            <ul style={{ margin: '6px 0 0 20px', padding: 0 }}>
+              {actionError.details.map((d, idx) => (
+                <li key={idx}>{d}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
+      <AuthorManager
+        authors={authors}
+        onAddAuthor={handleAddAuthor}
+        onDeleteAuthor={handleDeleteAuthor}
+        busy={submitting}
+      />
+
       <BookForm
+        authors={authors}
         editingBook={editingBook}
         onSubmit={handleFormSubmit}
         onCancelEdit={() => setEditingBook(null)}
         submitting={submitting}
       />
 
-      <FilterBar filters={filters} onChange={setFilters} />
+      <FilterBar filters={filters} authors={authors} onChange={setFilters} />
 
-      {loading && <p>Loading books from server...</p>}
+      {loading && <p>Loading books from database...</p>}
       {error && <p style={{ color: '#dc2626' }}>Error loading list: {error}</p>}
 
       {!loading && !error && books.length === 0 && (
@@ -182,6 +262,28 @@ function App() {
           ))}
         </div>
       )}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
+        <button
+          disabled={loading || filters.page <= 1}
+          onClick={() => setFilters((prev) => ({ ...prev, page: prev.page - 1 }))}
+          style={{ padding: '6px 14px', cursor: filters.page <= 1 ? 'not-allowed' : 'pointer' }}
+        >
+          &larr; Previous
+        </button>
+
+        <span style={{ fontSize: '14px', color: '#475569' }}>
+          Page <strong>{filters.page}</strong> of <strong>{totalPages}</strong> (Total: {totalCount})
+        </span>
+
+        <button
+          disabled={loading || filters.page >= totalPages}
+          onClick={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
+          style={{ padding: '6px 14px', cursor: filters.page >= totalPages ? 'not-allowed' : 'pointer' }}
+        >
+          Next &rarr;
+        </button>
+      </div>
     </div>
   );
 }

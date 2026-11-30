@@ -7,9 +7,18 @@ const BookItem = ({ book, onToggleRead, onRate, onEdit, onDelete, busy }) => {
         <h4 style={{ margin: '0 0 4px 0' }}>
           {book.title} <span style={{ fontWeight: 'normal', color: '#64748b', fontSize: '14px' }}>({book.year})</span>
         </h4>
-        <p style={{ margin: 0, fontSize: '14px', color: '#475569' }}>
-          by <strong>{book.author}</strong> &bull; Genre: <em>{book.genre}</em>
+        <p style={{ margin: '0 0 6px 0', fontSize: '14px', color: '#475569' }}>
+          by <strong>{book.author?.name || 'Unknown Author'}</strong> &bull; Genre: <em>{book.genre}</em>
         </p>
+        {Array.isArray(book.tags) && book.tags.length > 0 && (
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {book.tags.map((tag) => (
+              <span key={tag} style={{ fontSize: '11px', padding: '2px 8px', backgroundColor: '#e0f2fe', color: '#0369a1', borderRadius: '12px' }}>
+                #{tag}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>

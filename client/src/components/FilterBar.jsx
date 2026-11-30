@@ -2,20 +2,27 @@ import React from 'react';
 
 const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'other'];
 
-const FilterBar = ({ filters, onChange }) => {
+const FilterBar = ({ filters, authors, onChange }) => {
   const handleField = (key, value) => {
-    onChange({ ...filters, [key]: value });
+    onChange({ ...filters, [key]: value, page: 1 });
   };
 
   return (
     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '20px', padding: '12px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
       <input
         type="text"
-        placeholder="Search title or author..."
+        placeholder="Search title..."
         value={filters.q}
         onChange={(e) => handleField('q', e.target.value)}
-        style={{ padding: '6px 10px', flex: 1, minWidth: '180px' }}
+        style={{ padding: '6px 10px', flex: 1, minWidth: '150px' }}
       />
+
+      <select value={filters.author} onChange={(e) => handleField('author', e.target.value)} style={{ padding: '6px' }}>
+        <option value="">All Authors</option>
+        {authors.map((a) => (
+          <option key={a.id} value={a.id}>{a.name}</option>
+        ))}
+      </select>
 
       <select value={filters.genre} onChange={(e) => handleField('genre', e.target.value)} style={{ padding: '6px' }}>
         <option value="">All Genres</option>
@@ -30,17 +37,24 @@ const FilterBar = ({ filters, onChange }) => {
         <option value="false">Unread</option>
       </select>
 
+      <input
+        type="text"
+        placeholder="Filter tag..."
+        value={filters.tag}
+        onChange={(e) => handleField('tag', e.target.value)}
+        style={{ padding: '6px 8px', width: '120px' }}
+      />
+
       <select value={filters.sort} onChange={(e) => handleField('sort', e.target.value)} style={{ padding: '6px' }}>
-        <option value="id">Sort: Default (ID)</option>
+        <option value="createdAt">Sort: Created</option>
         <option value="title">Sort: Title</option>
-        <option value="author">Sort: Author</option>
         <option value="year">Sort: Year</option>
         <option value="rating">Sort: Rating</option>
       </select>
 
       <select value={filters.order} onChange={(e) => handleField('order', e.target.value)} style={{ padding: '6px' }}>
-        <option value="asc">Ascending</option>
-        <option value="desc">Descending</option>
+        <option value="asc">Asc</option>
+        <option value="desc">Desc</option>
       </select>
     </div>
   );

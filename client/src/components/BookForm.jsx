@@ -2,57 +2,66 @@ import React, { useState, useEffect } from 'react';
 
 const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'other'];
 
-const BookForm = ({ editingBook, onSubmit, onCancelEdit, submitting }) => {
+const BookForm = ({ authors, editingBook, onSubmit, onCancelEdit, submitting }) => {
   const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState('');
+  const [authorId, setAuthorId] = useState('');
   const [year, setYear] = useState(2024);
   const [genre, setGenre] = useState('fiction');
   const [read, setRead] = useState(false);
   const [rating, setRating] = useState('');
+  const [tagsInput, setTagsInput] = useState('');
 
   useEffect(() => {
     if (editingBook) {
       setTitle(editingBook.title);
-      setAuthor(editingBook.author);
+      setAuthorId(editingBook.author?.id || '');
       setYear(editingBook.year);
       setGenre(editingBook.genre);
       setRead(editingBook.read);
       setRating(editingBook.rating !== null ? String(editingBook.rating) : '');
+      setTagsInput(Array.isArray(editingBook.tags) ? editingBook.tags.join(', ') : '');
     } else {
       setTitle('');
-      setAuthor('');
+      setAuthorId(authors.length > 0 ? authors[0].id : '');
       setYear(2024);
       setGenre('fiction');
       setRead(false);
       setRating('');
+      setTagsInput('');
     }
-  }, [editingBook]);
+  }, [editingBook, authors]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const tags = tagsInput
+      .split(',')
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+
     const payload = {
       title,
-      author,
+      author: authorId,
       year: Number(year),
       genre,
       read,
-      rating: read && rating !== '' ? Number(rating) : null
+      rating: read && rating !== '' ? Number(rating) : null,
+      tags
     };
 
     const success = await onSubmit(payload, editingBook ? editingBook.id : null);
     if (success && !editingBook) {
       setTitle('');
-      setAuthor('');
       setYear(2024);
       setGenre('fiction');
       setRead(false);
       setRating('');
+      setTagsInput('');
     }
   };
 
   return (
     <form onSubmit={handleSubmit} style={{ padding: '16px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', marginBottom: '20px' }}>
-      <h3 style={{ margin: '0 0 12px 0' }}>{editingBook ? `Edit Book #${editingBook.id}` : 'Add New Book'}</h3>
+      <h3 style={{ margin: '0 0 12px 0' }}>{editingBook ? `Edit Book` : 'Add New Book'}</h3>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', marginBottom: '12px' }}>
         <input
           type="text"
@@ -62,14 +71,12 @@ const BookForm = ({ editingBook, onSubmit, onCancelEdit, submitting }) => {
           required
           style={{ padding: '6px 8px' }}
         />
-        <input
-          type="text"
-          placeholder="Author"
-          value={author}
-          onChange={(e) => setAuthor(e.target.value)}
-          required
-          style={{ padding: '6px 8px' }}
-        />
+        <select value={authorId} onChange={(e) => setAuthorId(e.target.value)} required style={{ padding: '6px 8px' }}>
+          <option value="">Select Author...</option>
+          {authors.map((a) => (
+            <option key={a.id} value={a.id}>{a.name}</option>
+          ))}
+        </select>
         <input
           type="number"
           placeholder="Year"
@@ -83,6 +90,13 @@ const BookForm = ({ editingBook, onSubmit, onCancelEdit, submitting }) => {
             <option key={g} value={g}>{g}</option>
           ))}
         </select>
+        <input
+          type="text"
+          placeholder="Tags (comma-separated)"
+          value={tagsInput}
+          onChange={(e) => setTagsInput(e.target.value)}
+          style={{ padding: '6px 8px' }}
+        />
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '12px' }}>

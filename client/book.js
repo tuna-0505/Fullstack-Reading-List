@@ -1,4 +1,4 @@
-import { apiRequest } from './client.js';
+import { apiRequest } from './request.js';
 
 export async function fetchBooks(filters = {}, signal) {
   const params = new URLSearchParams();

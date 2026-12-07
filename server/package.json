@@ -1,17 +1,20 @@
 {
   "name": "reading-list-server",
-  "version": "2.0.0",
-  "description": "REST API server with MongoDB and Mongoose for Reading List",
+  "version": "3.0.0",
+  "description": "Multi-user REST API server with MongoDB, Mongoose, bcrypt, and JWT",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node --env-file-if-exists=.env --watch server.js",
-    "seed": "node --env-file-if-exists=.env seed.js"
+    "seed": "node --env-file-if-exists=.env seed.js",
+    "seed-admin": "node --env-file-if-exists=.env seed-admin.js"
   },
   "dependencies": {
+    "bcrypt": "^5.1.1",
     "cors": "^2.8.5",
     "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.13.0"
   }
 }

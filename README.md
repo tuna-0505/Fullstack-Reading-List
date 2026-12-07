@@ -1,4 +1,4 @@
-# Web Technologies Laboratory - Assignment 10 (MongoDB & Mongoose Reading List)
+# Web Technologies Laboratory - Assignment 11 (Multi-User Reading List with JWT & RBAC)
 
 **Student Name:** Tunahan Mutlu  
 **Student ID:** 230408002  
